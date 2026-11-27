@@ -14,6 +14,14 @@ No guilt. No blame. No fight. **Mission passed.**
 
 > idealo answers "Where is it cheapest?". We answer "What should *we* buy?"
 
+## Why it matters
+
+Money is tight, and affordability is on everyone's mind. When the budget only covers one of two wishes, a purchase quickly turns into a question of whose needs matter more.
+
+Grand Theft Budget takes the heat out of that moment. Nobody has to win the argument, and nobody carries the blame alone: you decide together, based on facts.
+
+This is the side of idealo we want to support: helpful not only for finding the lowest price, but for making things affordable and hard decisions easier.
+
 ## In short
 
 A `Claude Code` plugin that settles a purchase dispute. Two advocate agents argue with idealo data, an arbiter agent checks the claims and decides. Every number carries an idealo evidence fact ID or is labelled "assumption". Your case, your numbers, live from idealo. Built with the idealo MCP at the AI Agents Berlin x idealo hackathon, 27 Nov 2026. All output is in English.
