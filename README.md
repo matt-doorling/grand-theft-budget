@@ -123,3 +123,7 @@ python3 scripts/build_page.py --cwd .
 - Tested on macOS only. A clean install from the marketplace on a second machine is not verified.
 - Prices are a snapshot. There is no price forecast (only 30 days of history).
 - idealo trial and partner terms apply. Prototype and demo only.
+
+## Under the hood
+
+![Under the hood: Alex and Sam, arbiter skill, idealo data agent with the idealo MCP, two advocates, arbiter judge, verdict with data trail](docs/under-the-hood.jpg)
