@@ -255,6 +255,8 @@ a { color: inherit; }
 .progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--cyan)); transition: width 1s linear; }
 body.running .app { padding-bottom: 100px; }
 
+.judge-list { padding-left: 22px; line-height: 1.7; font-weight: 500; }
+
 /* reduced motion: no animation or glow pulse, everything shows at once */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -340,6 +342,19 @@ body.running .app { padding-bottom: 100px; }
   <section class="block" id="crewPanel" aria-label="Advocates" hidden>
     <h2 class="d sec-title">The <span class="acc">crew</span></h2>
     <div class="crew" id="crew"></div>
+  </section>
+
+  <section class="glass block" id="judgePanel" aria-label="Arbiter" hidden>
+    <h2 class="d sec-title">The <span class="acc">arbiter</span></h2>
+    <p id="judgeClaims"></p>
+    <ol class="judge-list">
+      <li>Checks every cited fact ID against the idealo evidence and strikes unsupported arguments.</li>
+      <li>Calculates budget gaps, the price of safer terms and the saving time for the second wish.</li>
+      <li>Compares the gut-feeling verdict with the data verdict: is there a data flip?</li>
+      <li>Picks the offer by price, shop rating, invoice payment, returns and delivery date.</li>
+      <li>Writes the verdict with decision steps and data trail.</li>
+    </ol>
+    <p class="caption">This is the arbiter's procedure, not a live status: it reports back only once, with the finished verdict.</p>
   </section>
 
   <section class="hero" id="hero" aria-label="Verdict" hidden>
@@ -1268,6 +1283,36 @@ body.running .app { padding-bottom: 100px; }
     state.args[side] = f.text;
     markStarted();
     renderCrew();
+    follow(function () { return document.querySelector('.crew-row-' + side.toLowerCase()); });
+    if (state.args.A && state.args.B) {
+      renderJudge();
+      follow(function () { return $('judgePanel'); });
+    }
+  }
+  function renderJudge() {
+    var ids = [];
+    SIDES.forEach(function (sd) {
+      (state.args[sd].match(/\b[FL]\d+\b/g) || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    });
+    $('judgeClaims').textContent = ids.length ? 'On the table: ' + ids.length + ' cited facts (' + ids.join(', ') + ').' : 'Both pleas are on the table.';
+    $('judgePanel').hidden = false;
+  }
+
+  /* follow the story: scroll to each new part, 6 s apart; stops once the user takes over or the verdict is in */
+  var followQueue = [], following = false, userTookOver = false;
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { userTookOver = true; }, { passive: true });
+  });
+  function follow(target) {
+    followQueue.push(target);
+    if (!following) { following = true; setTimeout(nextFollow, 300); }
+  }
+  function nextFollow() {
+    var target = followQueue.shift();
+    if (!target || userTookOver || state.verdict) { following = false; followQueue = []; return; }
+    var node = target();
+    if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(nextFollow, 6000);
   }
   function renderCrew() {
     var list = SIDES.filter(function (sd) { return state.args[sd]; });
@@ -1304,6 +1349,7 @@ body.running .app { padding-bottom: 100px; }
     sig.verdict = f.text;
     state.verdict = d;
     markStarted();
+    $('judgePanel').hidden = true;
     if (isNum(d.budget_eur)) { state.budget = d.budget_eur; state.budgetFromVerdict = true; }
     renderMission();
     var fw = finalWeighing(d);

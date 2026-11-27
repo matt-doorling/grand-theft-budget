@@ -78,7 +78,7 @@ Without arguments an assistant asks three short questions, one at a time: both f
    - A progress bar shows the current step (1 to 4) and the elapsed time. A run takes about 3 to 4 minutes.
    - Waiting screen, then the briefing (mission bar with budget, people, wishes).
    - INTEL: a live feed of every idealo MCP call as it happens, target cards with product image, offers as dots on a price ladder, price history curves, user reviews.
-   - CREW: advocate speech bubbles.
+   - CREW: advocate speech bubbles; the page scrolls to each argument as it arrives, then shows the facts on the arbiter's table and its procedure. Any scroll or click stops the auto-scroll.
    - MISSION PASSED, with a link to the full verdict page. The page then scrolls down to it slowly.
 2. **Verdict page** (`out/verdict.html`). Mission bar, MISSION PASSED with verdict and DATA FLIP badge, a decision replay (evidence balance meter, qualitative, not a probability), two target cards with wanted-level stars, price ladder, buy panel with idealo links, assumptions and next step, a collapsible data trail, and a chat widget (bottom right) that streams the original, masked idealo responses ("LIVE DATA").
 
