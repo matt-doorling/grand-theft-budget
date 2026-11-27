@@ -33,6 +33,6 @@ Rules:
 - No price forecast. Second wish: "re-check the price then".
 - Do not explain how idealo computes a badge or discount. Compare the badge only with the 30-day history figures and say what the history shows.
 - The verdict may be: "one first", "cheaper variant", "later", "neither for now".
-- Disclaimer in the verdict: "Price as of <freshness>, assumptions come from the couple."
+- Disclaimer in the verdict: "Price as of <freshness>, assumptions come from the couple or are labelled defaults."
 - Role-neutral wording.
 Done: verdict.json exists, all numbers are evidenced or marked as assumption.
