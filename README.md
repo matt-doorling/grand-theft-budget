@@ -75,7 +75,7 @@ Without arguments an assistant asks three short questions, one at a time: both f
 ## What you see
 
 1. **Live page.** Right after the interview the page `out/live.html` opens in the browser, straight from disk, with no server. It reloads `out/data.js` about every 1.2 s and fills in progressively:
-   - A progress bar shows the current step (1 to 4) and the elapsed time. A run takes about 3 to 4 minutes.
+   - A progress bar shows the current step (1 to 4) and the elapsed time. A run takes about 2 to 3 minutes.
    - Waiting screen, then the briefing (mission bar with budget, people, wishes).
    - INTEL: a live feed of every idealo MCP call as it happens, target cards with product image, offers as dots on a price ladder, price history curves, user reviews.
    - CREW: advocate speech bubbles; the page scrolls to each argument as it arrives, then shows the facts on the arbiter's table and its procedure. Any scroll or click stops the auto-scroll.
@@ -91,7 +91,8 @@ The plugin holds the page framework (HTML templates). The model only writes judg
 | `scripts/export_live.py` (called by both hooks) | Copies the live page to `out/` and writes the run snapshot `out/data.js` |
 | `scripts/log_idealo.py` (hook: PostToolUse, four idealo tools) | Appends masked raw responses to `out/tool-log.jsonl` |
 | `scripts/build_page.py` (hook: PostToolUse on Write; builds on `out/verdict.json`) | Builds `out/verdict.html` from template, verdict JSON, evidence files and log |
-| `agents/idealo-data` (haiku) | Fetches product data and writes `out/evidence-a.json` / `evidence-b.json` |
+| `agents/idealo-data` (haiku) | Picks the product, calls the idealo tools and writes `out/pick-a.json` / `pick-b.json` |
+| `scripts/build_evidence.py` (run by the Write hook) | Builds `out/evidence-a.json` / `evidence-b.json` with fact IDs deterministically from the logged responses, no model involved |
 | `agents/advocate` (haiku) | Argues for one person, only with evidenced numbers |
 | `agents/arbiter-judge` (sonnet) | Decides and writes `out/verdict.json` (decision steps, numbers, assumptions, merchants) |
 | `skills/arbiter/SKILL.md` | Orchestrates the whole flow |

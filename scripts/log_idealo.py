@@ -7,6 +7,7 @@ record is written. The shop numbering is kept in <cwd>/out/.shop-map.json.
 
 This script never writes to stdout or stderr and always exits 0.
 """
+import fcntl
 import hashlib
 import json
 import os
@@ -169,25 +170,29 @@ def main():
     out_dir = os.path.join(cwd, OUT_DIR_NAME)
     os.makedirs(out_dir, exist_ok=True)
 
-    state_path = os.path.join(out_dir, SHOP_MAP_NAME)
-    state = load_state(state_path)
-    masker = Masker(state)
+    # Parallel calls run this hook at the same time. Without the lock they share one
+    # temporary shop map file and a record can get lost.
+    with open(os.path.join(out_dir, ".log.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state_path = os.path.join(out_dir, SHOP_MAP_NAME)
+        state = load_state(state_path)
+        masker = Masker(state)
 
-    response = normalize_response(payload.get("tool_response"))
-    masker.collect(response)
-    masked_response = masker.mask(response)
-    masked_args = masker.mask(payload.get("tool_input"))
-    state.pop("names", None)
-    save_state(state_path, state)
+        response = normalize_response(payload.get("tool_response"))
+        masker.collect(response)
+        masked_response = masker.mask(response)
+        masked_args = masker.mask(payload.get("tool_input"))
+        state.pop("names", None)
+        save_state(state_path, state)
 
-    record = {
-        "t": datetime.now(timezone.utc).isoformat(),
-        "tool": short_tool_name(tool_name),
-        "args": masked_args,
-        "response": masked_response,
-    }
-    with open(os.path.join(out_dir, LOG_FILE_NAME), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        record = {
+            "t": datetime.now(timezone.utc).isoformat(),
+            "tool": short_tool_name(tool_name),
+            "args": masked_args,
+            "response": masked_response,
+        }
+        with open(os.path.join(out_dir, LOG_FILE_NAME), "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
     export(out_dir)
 
 

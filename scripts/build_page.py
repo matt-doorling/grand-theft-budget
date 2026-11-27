@@ -13,6 +13,7 @@ import os
 import re
 import sys
 
+from build_evidence import build as build_evidence
 from export_live import export
 
 TEMPLATE_REL_PATH = os.path.join("skills", "arbiter", "verdict-template.html")
@@ -356,6 +357,8 @@ def hook_main():
     try:
         if path.replace("\\", "/").endswith(VERDICT_SUFFIX):
             build_in(out_dir)
+        elif re.search(r"pick-[ab]\.json$", path):
+            build_evidence(path)
     finally:
         export(out_dir)  # refresh the live page after every file of the run
 
