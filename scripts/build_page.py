@@ -285,10 +285,43 @@ def enrich_verdict(verdict, out_dir):
     return verdict
 
 
+def complete_verdict(verdict, out_dir):
+    """Add what the judge leaves out because the evidence files already hold it:
+    buy_url and price_as_of per merchant, source and kind per number."""
+    evidence = {key: load_evidence(out_dir, name) or {} for key, name in EVIDENCE_FILES.items()}
+    sources = {f.get("id"): f.get("source") for e in evidence.values()
+               for f in e.get("facts") or [] if isinstance(f, dict)}
+    for number in verdict.get("numbers") or []:
+        if not isinstance(number, dict):
+            continue
+        number.setdefault("kind", "evidence")
+        if not number.get("source"):
+            found = [sources.get(i) for i in number.get("facts") or []]
+            number["source"] = ", ".join(dict.fromkeys(s for s in found if s))
+    for merchant in verdict.get("merchants") or []:
+        if not isinstance(merchant, dict):
+            continue
+        data = evidence.get(merchant.get("wish")) or {}
+        for offer in data.get("offers") or []:
+            if isinstance(offer, dict) and offer.get("label") == merchant.get("label"):
+                if offer.get("buy_url"):
+                    merchant["buy_url"] = offer["buy_url"]
+                if data.get("price_as_of"):
+                    merchant["price_as_of"] = data["price_as_of"]
+                break
+    return verdict
+
+
 def build_in(out_dir):
     """Build out_dir/verdict.html and return its path."""
     with open(os.path.join(out_dir, "verdict.json"), encoding="utf-8") as fh:
         verdict = json.load(fh)
+    verdict = complete_verdict(verdict, out_dir)
+    # Written back, because the live page reads verdict.json directly.
+    target = os.path.join(out_dir, "verdict.json")
+    with open(target + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(verdict, fh, ensure_ascii=False, indent=1)
+    os.replace(target + ".tmp", target)
     verdict = enrich_verdict(verdict, out_dir)
     with open(template_path(), encoding="utf-8") as fh:
         template = fh.read()
