@@ -1,6 +1,8 @@
 # Grand Theft Budget (`couple-arbiter` Claude plugin)
 
-![Grand Theft Budget: Black Friday, two wishes, one budget](docs/title.jpg)
+[![Watch the Grand Theft Budget trailer (1:46)](docs/title-play.jpg)](https://cleanshot.com/share/ZZhc8qd4)
+
+**[▶ Watch the trailer (1:46)](https://cleanshot.com/share/ZZhc8qd4)**
 
 **In a world where every Black Friday deal screams "buy me": one couple, one budget, two wishes. Only one can win. Call the crew.**
 
