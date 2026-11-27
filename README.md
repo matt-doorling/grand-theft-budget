@@ -1,5 +1,7 @@
 # Grand Theft Budget (`couple-arbiter` Claude plugin)
 
+![Grand Theft Budget: Black Friday, two wishes, one budget](docs/title.jpg)
+
 **In a world where every Black Friday deal screams "buy me": one couple, one budget, two wishes. Only one can win. Call the crew.**
 
 Meet the **Couple Arbiter**: two AI advocates, one judge, and one rule: **no argument without idealo evidence.** Real offers. Real prices. Real ratings.
