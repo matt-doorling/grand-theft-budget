@@ -38,6 +38,8 @@ claude mcp add --scope user --transport http idealo https://mcp.idealo.com/mcp -
 
 The server must be named exactly `idealo`. In Claude Code run `/mcp`, choose idealo, then Authenticate.
 
+Account, login, rate limits and tiers: see the official [idealo MCP Server Guide](https://github.com/idealo/mcp-server-guide). The default Trial tier is self-serve via OAuth; for Partner access contact idealo at mcp@idealo.de.
+
 ### 2. Get the plugin
 
 From a clone of this repo:
@@ -100,7 +102,7 @@ The hook for idealo logging matches the four tools `search_products`, `get_produ
 ## Requirements and environment variables
 
 - Claude Code and `python3`. Tested on macOS only; the hooks use `fcntl`, so Windows is not supported.
-- idealo MCP login. Partner tier gives more offers, images and user reviews. Trial tier caps at 10 offers.
+- idealo MCP login. Partner tier gives more offers, images and user reviews. Trial tier caps at 10 offers and returns less data (one image, no test links or detailed user reviews). See the [idealo MCP Server Guide](https://github.com/idealo/mcp-server-guide).
 - `ARBITER_NO_BROWSER=1`: do not open a browser automatically.
 
 ## Principles
