@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Live</title>
+<meta name="description" content="Live mission dashboard: idealo MCP calls stream in while the agents analyse the deal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@500;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --pink: #ff3d9a; --orange: #ffab3d; --cyan: #3ef2ff; --red: #ff3b3b; --green: #3dff8f; --blue: #2f8cff;
+  --ink: #000; --paper: #fff; --grey: #8e88a8; --soft: #dcd6ee;
+  --glass: rgba(8, 4, 18, .78); --glass-border: rgba(255, 255, 255, .85);
+  --font-head: 'Bungee', Impact, 'Arial Black', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; background: #0a0612; color: #fff;
+  font-family: var(--font-body); font-size: 16px; line-height: 1.5; overflow-x: hidden;
+}
+/* background: sunset photo under a dark gradient; without the image the flat colour stays */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 6, 18, .25), rgba(10, 6, 18, .85) 60%), url(bg.jpg) center / cover no-repeat, #0a0612;
+}
+h1, h2, p { margin: 0; }
+button { font: inherit; }
+a { color: inherit; }
+
+/* building blocks (video look) */
+.d {
+  font-family: var(--font-head); font-weight: 400; text-transform: uppercase; line-height: 1;
+  color: #fff; -webkit-text-stroke: .09em #000; paint-order: stroke fill;
+  text-shadow: .06em .06em 0 #000, 0 0 .4em rgba(0, 0, 0, .5);
+}
+.d .acc { color: var(--orange); }
+.tag {
+  display: inline-block; max-width: 100%; font-family: var(--font-head); font-size: 14px; line-height: 1.2;
+  letter-spacing: .03em; text-transform: uppercase; color: #fff; background: #000;
+  border: 2px solid #fff; padding: 6px 10px; box-shadow: 3px 3px 0 rgba(0, 0, 0, .6);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.tag.red { background: var(--red); }
+.tag.green { background: var(--green); color: #000; border-color: #000; }
+.glass {
+  position: relative; min-width: 0; padding: 18px; background: var(--glass);
+  border: 2px solid var(--glass-border); border-radius: 8px;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.bub {
+  max-width: 100%; padding: 10px 14px; background: #fff; color: #111; border: 2px solid #000;
+  border-radius: 18px; box-shadow: 3px 3px 0 #000; font-family: var(--font-body); font-weight: 800;
+  font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bub.b { background: var(--blue); color: #fff; }
+.mono { font-family: var(--font-mono); }
+.ok { color: var(--green); }
+.warn-line, .warn { color: #ff5c5c; }
+.dim { color: var(--grey); }
+.muted { color: var(--soft); }
+.sec-title { font-size: clamp(26px, 4.2vw, 40px); margin-bottom: 14px; }
+.more {
+  margin-top: 10px; min-height: 40px; padding: 6px 12px; cursor: pointer; color: #fff; background: #000;
+  border: 2px solid #fff; font-family: var(--font-body); font-weight: 800; font-size: 15px;
+}
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+
+/* layout */
+.app { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 16px 16px 90px; }
+.block { margin-top: 18px; }
+
+/* waiting */
+.waiting { text-align: center; padding: 36px 18px; }
+.wait-title { font-size: clamp(38px, 9vw, 84px); line-height: .95; }
+.scan-wrap { position: relative; height: 6px; margin: 22px auto 14px; max-width: 520px; overflow: hidden; background: rgba(62, 242, 255, .15); border: 1px solid #000; }
+.scan { position: absolute; top: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent, var(--cyan), transparent); animation: scan 1.6s ease-in-out infinite; }
+@keyframes scan { from { left: -35%; } to { left: 100%; } }
+.wait-text { color: var(--soft); }
+
+/* mission bar */
+.mission { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 18px; }
+.mission .tag { font-size: 16px; }
+
+/* evidence balance */
+.balance-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.labels { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.lab { min-width: 0; font-weight: 800; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.lab strong { display: block; font-family: var(--font-head); font-weight: 400; font-size: 22px; text-transform: uppercase; color: #fff; -webkit-text-stroke: .06em #000; paint-order: stroke fill; }
+.lab-a { color: var(--pink); }
+.lab-b { color: var(--cyan); text-align: right; }
+.lean-row { display: flex; justify-content: center; margin-bottom: 8px; }
+.track-wrap { position: relative; height: 46px; margin: 0 16px; }
+.track {
+  position: absolute; left: 0; right: 0; top: 50%; height: 18px; transform: translateY(-50%);
+  border-radius: 999px; border: 2px solid #000; box-shadow: 3px 3px 0 #000;
+  background: linear-gradient(90deg, var(--pink), var(--cyan));
+}
+.centre { position: absolute; left: 50%; top: 50%; width: 3px; height: 30px; transform: translate(-50%, -50%); background: #fff; box-shadow: 0 0 0 1px #000; }
+.knob {
+  position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  border-radius: 50%; background: #fff; border: 3px solid #000; box-shadow: 3px 3px 0 #000;
+  transition: left .9s cubic-bezier(.3, .7, .2, 1);
+}
+.caption { margin-top: 12px; font-size: 14px; color: var(--soft); text-align: center; }
+.gut-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 18px; }
+.gut-slot { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 62%; }
+.gut-slot-a { align-items: flex-start; }
+.gut-slot-b { align-items: flex-end; margin-left: auto; }
+.gut-none { font-size: 14px; color: var(--soft); text-align: center; width: 100%; }
+.gut-note { font-size: 13px; color: var(--soft); }
+.moved-head { margin-bottom: 4px; }
+.chips { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; max-height: 300px; overflow: auto; }
+.chip {
+  font-size: 14px; line-height: 1.35; padding: 6px 10px; background: rgba(0, 0, 0, .78);
+  border: 2px solid #fff; border-left-width: 8px; border-radius: 6px; overflow-wrap: anywhere;
+  animation: chip-in .4s ease both;
+}
+.chip.side-a { border-left-color: var(--pink); }
+.chip.side-b { border-left-color: var(--cyan); }
+.chip b { font-family: var(--font-mono); font-weight: 700; }
+.chip.side-a b { color: var(--pink); }
+.chip.side-b b { color: var(--cyan); }
+.chip-empty { font-size: 14px; color: var(--grey); }
+@keyframes chip-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* live feed + targets */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 18px; }
+.feed { position: sticky; top: 12px; }
+.feed-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.live-tag { display: inline-flex; align-items: center; gap: 8px; }
+.lf-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); border: 1px solid #000; animation: lf-pulse 1.6s ease-out infinite; }
+@keyframes lf-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 59, .7); } 70%, 100% { box-shadow: 0 0 0 9px rgba(255, 59, 59, 0); } }
+.counters { font-family: var(--font-mono); font-size: 12px; color: var(--soft); }
+.ticker-lines { font-family: var(--font-mono); font-size: 12px; color: var(--soft); min-height: 1.5em; margin-bottom: 8px; }
+.ticker-lines div { overflow-wrap: anywhere; }
+.ticker-lines div:last-child { color: var(--cyan); }
+.lf-chat {
+  height: min(62vh, 600px); min-height: 300px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 12px; background: #000; border: 2px solid #fff; border-radius: 6px; box-shadow: 4px 4px 0 #000;
+  font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5;
+}
+.lf-chat:empty::before { content: 'Feed opens when the first idealo call lands ...'; color: var(--soft); font-family: var(--font-body); font-size: 14px; }
+.t-block { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px dashed rgba(255, 255, 255, .2); }
+.t-req { overflow-wrap: anywhere; }
+.t-req .ok { font-weight: 700; }
+.t-meta { font-size: 11px; color: var(--grey); }
+.lf-code { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: #d8d2ee; }
+.lf-k { color: var(--cyan); }
+.lf-s { color: var(--orange); }
+.lf-n { color: var(--pink); }
+.lf-p { color: var(--grey); }
+.lf-more { color: var(--soft); font-style: italic; }
+.warn-line { overflow-wrap: anywhere; }
+
+.targets { display: grid; gap: 18px; min-width: 0; }
+.target { display: flex; flex-direction: column; gap: 10px; }
+.person { font-family: var(--font-head); font-size: clamp(26px, 4vw, 36px); line-height: 1.05; text-transform: uppercase; color: #fff; -webkit-text-stroke: .07em #000; paint-order: stroke fill; text-shadow: .05em .05em 0 #000; overflow-wrap: anywhere; }
+.wish { font-weight: 800; overflow-wrap: anywhere; }
+.gut { color: var(--soft); font-size: 15px; }
+.raw { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; color: var(--soft); max-height: 160px; overflow: auto; margin: 0; }
+.facts { display: grid; gap: 6px; }
+.fact { display: grid; grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: 10px; font-size: 15px; align-items: baseline; }
+.fact-k { font-family: var(--font-mono); font-size: 12px; color: var(--cyan); text-transform: uppercase; }
+.fact-v { font-weight: 800; overflow-wrap: anywhere; }
+.assume { margin: 0; padding-left: 18px; font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
+.thumb { width: 100%; height: 190px; object-fit: contain; background: #fff; border: 2px solid #000; border-radius: 6px; }
+.product { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.target-name { font-size: 18px; font-weight: 800; line-height: 1.25; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.badge { display: inline-block; font-family: var(--font-head); font-size: 15px; background: var(--orange); color: #000; border: 2px solid #000; padding: 2px 10px; box-shadow: 3px 3px 0 #000; }
+.counters-line { font-family: var(--font-mono); font-size: 12px; color: var(--cyan); }
+.stat { font-size: 15px; }
+.stat b { color: var(--orange); }
+.rating { font-weight: 800; color: var(--orange); }
+.bars { display: grid; gap: 3px; margin-top: 4px; }
+.bar-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 8px; font-size: 14px; }
+.bar-track { height: 10px; background: #2b1d55; border: 1px solid #000; border-radius: 2px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; width: 0; background: var(--orange); transition: width .9s ease; }
+.bar-count { text-align: right; color: var(--soft); }
+
+/* ladder + history */
+.ladder-wrap { border: 2px solid #fff; border-radius: 6px; padding: 8px; background: #000; }
+.ladder { display: block; width: 100%; height: auto; }
+.dot { transition: transform .7s cubic-bezier(.3, .7, .2, 1); }
+.dot.is-new > circle { animation: pop .5s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+.legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--soft); font-size: 15px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #000; margin-right: 6px; vertical-align: -2px; }
+.legend-note { flex-basis: 100%; font-size: 14px; }
+.rp-chart { display: block; width: 100%; height: auto; }
+.line { stroke-linejoin: round; stroke-linecap: round; }
+.line.draw { transition: stroke-dashoffset 1.4s ease; }
+
+/* crew */
+.crew { display: grid; gap: 18px; }
+.crew-row { display: flex; }
+.crew-row-a { justify-content: flex-start; }
+.crew-row-b { justify-content: flex-end; }
+.crew-row .bub { max-width: min(640px, 92%); }
+.crew-k { margin-bottom: 8px; }
+.crew-txt { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; color: #111; font-size: 15px; }
+.bub.b .crew-txt { color: #fff; }
+.bub.b .more { color: #fff; }
+
+/* hero: mission passed */
+.hero {
+  margin-top: 28px; padding: clamp(18px, 3vw, 34px); border: 2px solid #fff; border-radius: 8px; box-shadow: 6px 6px 0 #000;
+  background: linear-gradient(180deg, rgba(10, 6, 18, .35), rgba(10, 6, 18, .92) 75%), url(hero.jpg) center 30% / cover no-repeat, #1a0a2e;
+}
+.hero-title { font-size: clamp(44px, 11vw, 104px); line-height: .95; }
+.hero-title .acc { color: var(--orange); }
+.lead { font-size: clamp(18px, 2.4vw, 24px); font-weight: 800; line-height: 1.35; margin: 16px 0; overflow-wrap: anywhere; }
+.hero-tags { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.vpanel { padding: 16px; }
+.vpanel p { margin-top: 10px; font-size: 16px; overflow-wrap: anywhere; }
+.vpanel.wo { filter: grayscale(.75); opacity: .92; }
+.vpanel.wd { border-color: var(--green); box-shadow: 0 0 22px rgba(61, 255, 143, .45); }
+.buy-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+.buy { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; min-width: 0; }
+.buy-btn { font-size: 18px; padding: 10px 14px; min-height: 44px; text-align: center; }
+.buy small { font-family: var(--font-mono); font-size: 12px; color: var(--soft); }
+.buy p { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
+.open-full { margin-top: 18px; cursor: pointer; }
+
+/* phones */
+@media (max-width: 900px) {
+  .grid2, .balance-grid { grid-template-columns: minmax(0, 1fr); }
+  .feed { position: static; }
+}
+@media (max-width: 600px) {
+  .app { padding: 16px 16px 60px; }
+  .lf-chat { height: 340px; min-height: 0; font-size: 12px; padding: 8px; }
+  .thumb { height: 150px; }
+  .glass { padding: 14px; }
+  .hero { padding: 16px; }
+  .verdict-grid { grid-template-columns: minmax(0, 1fr); }
+  .tag { font-size: 13px; }
+  .bub { font-size: 15px; }
+  .gut-slot { max-width: 100%; }
+  .lab strong { font-size: 19px; }
+}
+
+/* done state and run progress */
+.live-tag.is-done .lf-dot { background: var(--green); animation: none; }
+.progress { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; width: min(560px, calc(100% - 24px)); padding: 12px 16px; background: rgba(8, 4, 18, .94); border: 2px solid #fff; border-radius: 6px; box-shadow: 4px 4px 0 #000; }
+.progress[hidden] { display: none; }
+.progress-row { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
+.progress-bar { height: 10px; margin-top: 8px; background: rgba(255, 255, 255, .15); border-radius: 5px; overflow: hidden; }
+.progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--cyan)); transition: width 1s linear; }
+body.running .app { padding-bottom: 100px; }
+
+/* reduced motion: no animation or glow pulse, everything shows at once */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress" role="status" hidden>
+  <div class="progress-row"><span id="progressText"></span><span id="progressTime"></span></div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+</div>
+
+<main class="app">
+  <section class="glass waiting" id="waiting" aria-label="Waiting">
+    <h1 class="d wait-title">Mission <span class="acc">starting</span></h1>
+    <div class="scan-wrap" aria-hidden="true"><div class="scan"></div></div>
+    <p class="wait-text" id="waitText">Waiting for the briefing ...</p>
+  </section>
+
+  <header class="mission" id="mission" aria-live="polite" hidden></header>
+
+  <section class="glass block" id="balance" aria-label="Evidence balance" hidden>
+    <h2 class="d sec-title">Evidence <span class="acc">balance</span></h2>
+    <div class="balance-grid">
+      <div>
+        <div class="labels">
+          <div class="lab lab-a" id="labA"></div>
+          <div class="lab lab-b" id="labB"></div>
+        </div>
+        <div class="lean-row"><span class="tag" id="lean">Even</span></div>
+        <div class="track-wrap" role="img" aria-label="Evidence balance between the two wishes">
+          <div class="track"></div>
+          <div class="centre"></div>
+          <div class="knob" id="knob"></div>
+        </div>
+        <p class="caption" id="caption">Live reading from the data so far (rule based).</p>
+        <div class="gut" id="gut"></div>
+      </div>
+      <div>
+        <div class="moved-head"><span class="tag">What moved it</span></div>
+        <ul class="chips" id="chips"></ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid2" id="grid2" hidden>
+    <section class="glass feed" aria-label="Live feed">
+      <div class="feed-head">
+        <h2 class="d">Live <span class="acc">feed</span></h2>
+        <span class="tag live-tag"><span class="lf-dot" aria-hidden="true"></span>LIVE</span>
+      </div>
+      <div class="feed-head" style="margin-bottom:8px">
+        <span class="counters" id="counters">calls 0 · raw 0.0 KB · offers 0</span>
+        <span class="counters" id="feedCount"></span>
+      </div>
+      <div class="ticker-lines" id="tickerLines" aria-live="off"></div>
+      <div class="lf-chat" id="chat" role="log" aria-live="off"></div>
+    </section>
+
+    <section class="targets" id="targets" aria-label="Targets">
+      <div id="slotA"></div>
+      <div id="slotB"></div>
+    </section>
+  </div>
+
+  <section class="glass block" id="ladderPanel" aria-label="Price ladder" hidden>
+    <h2 class="d sec-title">Price <span class="acc">ladder</span></h2>
+    <div class="ladder-wrap" id="ladderBox"></div>
+    <ul class="legend">
+      <li><span class="swatch" style="background:#3dff8f"></span>ok</li>
+      <li><span class="swatch" style="background:#ff3b3b"></span>warning (no invoice or rating below 3.5)</li>
+      <li><span class="swatch" style="background:#8e88a8"></span>unrated</li>
+      <li class="legend-note">One shared price axis (total = price + shipping). Dot size: number of ratings, log scale. Hover a dot for details.</li>
+    </ul>
+  </section>
+
+  <section class="glass block" id="historyPanel" aria-label="Price history" hidden>
+    <h2 class="d sec-title">Price <span class="acc">history</span></h2>
+    <div id="historyBox"></div>
+  </section>
+
+  <section class="block" id="crewPanel" aria-label="Advocates" hidden>
+    <h2 class="d sec-title">The <span class="acc">crew</span></h2>
+    <div class="crew" id="crew"></div>
+  </section>
+
+  <section class="hero" id="hero" aria-label="Verdict" hidden>
+    <h2 class="d hero-title">Mission <span class="acc">passed</span></h2>
+    <p class="lead" id="verdictLead"></p>
+    <div class="hero-tags">
+      <span class="tag red" id="flipTag" hidden>Data flip</span>
+      <a class="tag open-full" id="openVerdict" href="verdict.html" hidden>Open the full verdict page</a>
+    </div>
+    <div class="verdict-grid">
+      <div class="glass vpanel wo">
+        <span class="tag">Without data</span>
+        <p id="woText"></p>
+      </div>
+      <div class="glass vpanel wd">
+        <span class="tag green">With data</span>
+        <p id="wdText"></p>
+      </div>
+    </div>
+    <div class="buy-row" id="buyRow"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var POLL_MS = 1200;
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var NS = 'http://www.w3.org/2000/svg';
+  var SIDES = ['A', 'B'];
+  var OTHER = { A: 'B', B: 'A' };
+  var COLOR = { ok: '#3dff8f', warning: '#ff3b3b', unrated: '#8e88a8' };
+  var SIDE_COLOR = { A: '#ff3d9a', B: '#3ef2ff' };
+  var TOK = /("(?:\\.|[^"\\])*"(?=\s*:))|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(\btrue\b|\bfalse\b|\bnull\b)/g;
+  var TOK_CLS = ['k', 's', 'n', 'p'];
+
+  var state = {
+    started: false,
+    budget: NaN,
+    budgetFromVerdict: false,
+    profiles: { A: null, B: null },
+    wishes: { A: null, B: null },
+    args: { A: null, B: null },
+    refSide: {},        // productRef -> side, learned from search_products results
+    searchSide: {},     // search query -> side
+    calls: 0,
+    bytes: 0,
+    drawn: {},
+    verdict: null,
+    heroShown: false,
+    heroScrolled: false,
+    pageReady: false
+  };
+  var sig = { profile: {}, args: {}, verdict: null };
+  var feed = { queue: [], busy: false, done: 0 };
+  var logDone = 0;
+  var tickerLines = [];
+  var chipOrder = [];        // first-seen order of chip keys; newest is shown on top
+  var finalMode = false;
+  var finalScore = 0;
+  var finalChips = [];
+
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function h(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v === undefined || v === null || v === false) return;
+        if (k === 'cls') n.className = v;
+        else if (k === 'text') n.textContent = String(v);
+        else if (v === true) n.setAttribute(k, '');
+        else n.setAttribute(k, String(v));
+      });
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+  function s(tag, attrs, kids) {
+    var n = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function asArr(v) { return Array.isArray(v) ? v : []; }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function utf8Len(str) {
+    try { return new TextEncoder().encode(str).length; } catch (e) { return str.length; }
+  }
+  function kb(bytes) { return (bytes / 1024).toFixed(1) + ' KB'; }
+  function money(n) { return isNum(n) ? '€' + Math.round(n).toLocaleString('en-GB') : 'n/a'; }
+  function moneyExact(n) {
+    return isNum(n) ? '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'n/a';
+  }
+  function hms(ms) { return isNum(ms) ? new Date(ms).toISOString().slice(11, 19) : '--:--:--'; }
+  function hm(iso) {
+    var t = Date.parse(iso);
+    return isNum(t) ? new Date(t).toISOString().slice(11, 16) + ' UTC' : '';
+  }
+  function shortRef(ref) { return typeof ref === 'string' && ref.length > 14 ? ref.slice(0, 14) + '…' : ref; }
+  /* the person's name from the profile; the side letter only while the name is not known yet */
+  function nameOf(sd) {
+    var p = state.profiles[sd];
+    return (p && p.name) || sd;
+  }
+  function forWish(sd) {
+    var p = state.profiles[sd];
+    return p && p.name ? p.name + "'s wish" : 'wish ' + sd;
+  }
+  function tokens(str) {
+    return (String(str || '').toLowerCase().match(/[a-z0-9äöüß]+/g) || []).filter(function (t) { return t.length >= 3; });
+  }
+  /* number of shared words between two short texts, e.g. a gut choice and a wish */
+  function overlap(a, b) {
+    var set = {}, n = 0;
+    tokens(b).forEach(function (t) { set[t] = true; });
+    tokens(a).forEach(function (t) { if (set[t]) { n++; set[t] = false; } });
+    return n;
+  }
+
+  /* German and English price strings: "1.299,00 €" -> 1299, "559.00" -> 559 */
+  function parseEur(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    if (typeof v !== 'string') return NaN;
+    var t = v.replace(/[^\d.,-]/g, '');
+    if (!/\d/.test(t)) return NaN;
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    var n = parseFloat(t);
+    return isFinite(n) ? n : NaN;
+  }
+
+  /* No server: the hooks write data.js, which is re-loaded as a script (fetch is blocked on file://). */
+  var snapshot = {};
+  window.arbiterData = function (d) { snapshot = (d && d.files) || {}; };
+  function loadData() {
+    return new Promise(function (done) {
+      var tag = document.createElement('script');
+      tag.onload = tag.onerror = function () { tag.remove(); done(); };
+      tag.src = 'data.js?t=' + Date.now();
+      document.head.appendChild(tag);
+    });
+  }
+  function readFile(name) {
+    return typeof snapshot[name] === 'string' ? { text: snapshot[name] } : null;
+  }
+
+  function markStarted() {
+    if (state.started) return;
+    state.started = true;
+    $('waiting').hidden = true;
+    $('grid2').hidden = false;
+  }
+
+  /* ---------- ticker and counters ---------- */
+  function ticker(text) {
+    tickerLines.push(text);
+    if (tickerLines.length > 3) tickerLines.shift();
+    var box = clearNode($('tickerLines'));
+    tickerLines.forEach(function (l) { box.appendChild(h('div', { text: l })); });
+  }
+  function renderCounters() {
+    var offers = 0;
+    SIDES.forEach(function (sd) { if (state.wishes[sd]) offers += Object.keys(state.wishes[sd].offers).length; });
+    $('counters').textContent = 'calls ' + state.calls + ' · raw ' + kb(state.bytes) + ' · offers ' + offers;
+  }
+
+  /* ---------- mission bar ---------- */
+  function renderMission() {
+    var box = clearNode($('mission'));
+    box.hidden = !state.started;
+    if (!state.started) return;
+    box.appendChild(h('span', { cls: 'tag', text: 'Mission' }));
+    box.appendChild(h('span', { cls: 'tag', text: 'Budget ' + (isNum(state.budget) ? money(state.budget) : 'n/a') }));
+    box.appendChild(h('span', { cls: 'tag', text: 'Targets 2' }));
+  }
+
+  /* ---------- profiles ---------- */
+  /* tolerant: works with "# Person A: Elsa", "# Profile A: Elsa", plain or **bold** labels, with or without bullets */
+  function parseProfile(text) {
+    var out = { name: '', wish: '', search: '', ref: '', gut: '', budget: NaN, budgetText: '', budgetShared: false,
+      priceRange: '', assumptions: [], raw: text, ok: false };
+    text.split(/\r?\n/).forEach(function (line) {
+      var t = line.replace(/\*/g, '').replace(/^\s*[-•]\s*/, '').trim();
+      var m, ci;
+      if (!out.name && (m = /^#+\s*(?:Person|Profile)\s*[AB]?\s*:\s*(.+)$/i.exec(t))) out.name = m[1].trim();
+      else if (!out.name && (m = /^Name\s*:\s*(.+)$/i.exec(t))) out.name = m[1].trim();
+      else if (!out.wish && (m = /^Wish\s*:\s*(.+)$/i.exec(t))) out.wish = m[1].trim();
+      else if (!out.search && (m = /^Search(?:\s+term)?\s*:\s*(.+)$/i.exec(t))) out.search = m[1].trim();
+      else if (/^productRef\s*:/i.test(t)) out.ref = t.replace(/^productRef\s*:\s*/i, '').split(/\s+/)[0];
+      else if (!out.gut && /\bgut\b/i.test(t) && t.indexOf(':') >= 0) out.gut = t.slice(t.indexOf(':') + 1).trim();
+      else if (!isNum(out.budget) && (m = /\bbudget\b[^\d\n]*?(\d[\d.,]*)/i.exec(t))) {
+        out.budget = parseEur(m[1]);
+        ci = t.indexOf(':');
+        out.budgetText = (ci >= 0 ? t.slice(ci + 1) : t).trim();
+        out.budgetShared = /shared/i.test(t);
+      }
+      else if (!out.priceRange && (m = /^Price range\s*:\s*(.+)$/i.exec(t))) out.priceRange = m[1].trim();
+      else if (/assumption/i.test(t) && t.indexOf(':') >= 0) out.assumptions.push(t);
+    });
+    out.ok = !!(out.name && out.wish);
+    return out;
+  }
+  function onProfile(side, f) {
+    if (!f || f.text === sig.profile[side]) return;
+    sig.profile[side] = f.text;
+    var p = parseProfile(f.text);
+    state.profiles[side] = p;
+    if (!state.budgetFromVerdict) {
+      var pb = SIDES.map(function (sd) { return state.profiles[sd] ? state.profiles[sd].budget : NaN; })
+        .filter(function (v) { return isNum(v); })[0];
+      if (isNum(pb)) state.budget = pb;
+    }
+    markStarted();
+    reconcile();
+    renderAll();
+  }
+  /* put each known wish on the side its profile names, if any */
+  function reconcile() {
+    var list = [state.wishes.A, state.wishes.B].filter(Boolean);
+    state.wishes = { A: null, B: null };
+    list.forEach(function (w) {
+      var pref = SIDES.filter(function (sd) { return state.profiles[sd] && state.profiles[sd].ref === w.ref; })[0];
+      var side = pref && !state.wishes[pref] ? pref : (!state.wishes.A ? 'A' : 'B');
+      state.wishes[side] = w;
+    });
+  }
+  function findSide(ref) {
+    if (state.refSide[ref]) return state.refSide[ref];
+    return SIDES.filter(function (sd) { return state.wishes[sd] && state.wishes[sd].ref === ref; })[0] || null;
+  }
+  function sideForNew(ref) {
+    var pref = SIDES.filter(function (sd) { return state.profiles[sd] && state.profiles[sd].ref === ref; })[0];
+    if (pref && !state.wishes[pref]) return pref;
+    if (!state.wishes.A) return 'A';
+    if (!state.wishes.B) return 'B';
+    return null;
+  }
+  /* a search query belongs to the wish whose words it shares; otherwise the next free side */
+  function sideForQuery(q) {
+    var best = null, bestN = 0, tie = false;
+    SIDES.forEach(function (sd) {
+      var p = state.profiles[sd];
+      if (!p || !p.wish) return;
+      var n = overlap(q, p.wish);
+      if (n > bestN) { best = sd; bestN = n; tie = false; }
+      else if (n === bestN && n > 0) tie = true;
+    });
+    if (best && !tie) return best;
+    if (state.searchSide[q]) return state.searchSide[q];
+    var used = Object.keys(state.searchSide).map(function (k) { return state.searchSide[k]; });
+    return SIDES.filter(function (sd) { return used.indexOf(sd) < 0; })[0] || null;
+  }
+
+  /* ---------- tool-log records ---------- */
+  function newWish(ref, side) {
+    return { ref: ref, side: side, name: '', image: '', discount: NaN, offers: {}, history: [], stats: null,
+      reviews: null, calls: 0, bytes: 0 };
+  }
+  function normHistory(arr, centsFlag) {
+    return asArr(arr).map(function (p) {
+      if (!p || typeof p !== 'object') return null;
+      var t = isNum(p.dateTime) ? p.dateTime : Date.parse(p.dateTimeISO);
+      var price = centsFlag && isNum(p.price) ? p.price / 100 : parseEur(p.price);
+      return isNum(t) && isNum(price) ? { t: t, p: price } : null;
+    }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+  }
+  function hasInvoice(o) {
+    return asArr(o.payments).some(function (p) { return p && p.costCode === 'INV'; });
+  }
+  function ingestOffers(w, list) {
+    asArr(list).forEach(function (o, i) {
+      if (!o || typeof o !== 'object') return;
+      var price = parseEur(o.price);
+      if (!isNum(price)) return;
+      var ship = parseEur(o.minShippingCost);
+      if (!isNum(ship)) ship = 0;
+      var shop = o.shop || {};
+      var rating = shop.rating || {};
+      var avg = isNum(rating.avg) ? rating.avg : NaN;
+      var cnt = isNum(rating.count) ? rating.count : 0;
+      var invoice = hasInvoice(o);
+      var ret = isNum(o.freeReturnDays) && o.freeReturnDays > 0 ? o.freeReturnDays : 0;
+      var rated = isNum(avg) && cnt > 0;
+      var flag = (!invoice || (rated && avg < 3.5)) ? 'warning' : (rated ? 'ok' : 'unrated');
+      var key = String(o.key || ((shop.name || '') + '|' + o.price + '|' + i));
+      w.offers[key] = { key: key, total: price + ship, price: price, ship: ship, label: shop.name || 'Shop',
+        avg: avg, cnt: cnt, invoice: invoice, ret: ret, flag: flag };
+    });
+  }
+  function ingestDetails(w, d) {
+    if (typeof d.name === 'string') w.name = d.name;
+    var img = asArr(d.imageUrls)[0];
+    if (typeof img === 'string') w.image = img;
+    var disc = d.badges && d.badges.bargain && d.badges.bargain.discountRate;
+    if (isNum(disc)) w.discount = disc;
+    var ur = d.userReviews && d.userReviews.summary;
+    if (ur) w.reviews = { avg: ur.averageRating, count: ur.totalReviewCount, dist: asArr(ur.ratingDistribution) };
+    if (!w.history.length && d.priceTrend) w.history = normHistory(d.priceTrend.history, true);
+    ingestOffers(w, d.offers);
+  }
+  function ingestHistory(w, r) {
+    var pt = r.priceTrend;
+    w.history = normHistory(pt && pt.history, false);
+    w.stats = r.statistics || null;
+  }
+  function applyRecord(rec, bytes) {
+    state.calls++;
+    state.bytes += bytes;
+    var args = rec.args || {};
+    var ref = typeof args.productRef === 'string' ? args.productRef : '';
+    var resp = rec.response || {};
+    if (!ref) {
+      if (rec.tool === 'search_products' && typeof args.query === 'string') {
+        var qside = sideForQuery(args.query);
+        if (qside) {
+          state.searchSide[args.query] = qside;
+          asArr(resp.results).forEach(function (r) {
+            if (r && typeof r.productRef === 'string') state.refSide[r.productRef] = qside;
+          });
+        }
+        ticker('INTEL: search for ' + forWish(qside || 'A') + ' ... ' + asArr(resp.results).length + ' products');
+      } else {
+        ticker('INTEL: ' + String(rec.tool).replace(/_/g, ' ') + ' ... done');
+      }
+      renderAll();
+      return;
+    }
+    var side = findSide(ref) || sideForNew(ref);
+    if (side && state.wishes[side] && state.wishes[side].ref !== ref) side = null; /* another product of this side */
+    if (!side) {
+      ticker('INTEL: extra product ' + shortRef(ref) + ' ... skipped');
+      renderCounters();
+      return;
+    }
+    if (!state.wishes[side]) state.wishes[side] = newWish(ref, side);
+    var w = state.wishes[side];
+    var what = String(rec.tool);
+    if (rec.tool === 'get_product_details') { what = 'product details'; ingestDetails(w, resp); }
+    else if (rec.tool === 'get_product_offers') {
+      what = 'offers' + (isNum(args.offset) ? ' (offset ' + args.offset + ')' : '');
+      ingestOffers(w, resp.offers);
+    }
+    else if (rec.tool === 'get_product_price_history') { what = 'price history'; ingestHistory(w, resp); }
+    w.calls++;
+    w.bytes += bytes;
+    markStarted();
+    ticker('INTEL: pulling ' + what + ' for ' + forWish(side) + ' ... done');
+    renderAll();
+  }
+  function parseRecordLine(line) {
+    var t = line.trim();
+    if (!t) return;
+    var rec;
+    try { rec = JSON.parse(t); } catch (e) { return; }
+    if (!rec || typeof rec.tool !== 'string') return;
+    enqueue(rec, utf8Len(t));
+  }
+  function pollLog() {
+    var f = readFile('tool-log.jsonl');
+    if (!f) return;
+    var parts = f.text.split('\n');
+    var complete = parts.slice(0, -1); /* last part may still be being written */
+    if (complete.length < logDone) logDone = 0;
+    for (var i = logDone; i < complete.length; i++) parseRecordLine(complete[i]);
+    logDone = complete.length;
+  }
+
+  /* ---------- live feed (terminal style) ---------- */
+  function shortArgs(args) {
+    var o = {};
+    Object.keys(args || {}).forEach(function (k) {
+      var v = args[k];
+      o[k] = (k === 'productRef' && typeof v === 'string') ? shortRef(v) : v;
+    });
+    return o;
+  }
+  function tokenize(text) {
+    var out = [], last = 0, m;
+    var re = new RegExp(TOK.source, 'g');
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) out.push({ c: '', t: text.slice(last, m.index) });
+      var cls = '';
+      for (var g = 1; g <= 4; g++) { if (m[g] !== undefined) { cls = TOK_CLS[g - 1]; break; } }
+      out.push({ c: cls, t: m[0] });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ c: '', t: text.slice(last) });
+    return out;
+  }
+  function scrollChat() { var c = $('chat'); c.scrollTop = c.scrollHeight; }
+  function addRequest(rec) {
+    var argsText = JSON.stringify(shortArgs(rec.args));
+    if (argsText.length > 160) argsText = argsText.slice(0, 157) + '…';
+    var block = h('div', { cls: 't-block' }, [
+      h('div', { cls: 't-req' }, [
+        h('span', { cls: 'ok', text: '✓ ' + String(rec.tool) }),
+        h('span', { cls: 'dim', text: '  ' + argsText })
+      ])
+    ]);
+    $('chat').appendChild(block);
+    scrollChat();
+    return block;
+  }
+  /* warnings are read from the offers themselves: low shop rating, no invoice payment */
+  function warningsFor(rec) {
+    var out = [];
+    if (rec.tool !== 'get_product_offers') return out;
+    asArr(rec.response && rec.response.offers).forEach(function (o) {
+      if (!o || typeof o !== 'object' || out.length >= 4) return;
+      var r = (o.shop && o.shop.rating) || {};
+      if (isNum(r.avg) && isNum(r.count) && r.count > 0 && r.avg < 3.5 && out.length < 4) {
+        out.push('rating ' + r.avg.toFixed(2) + ' (' + r.count + ' reviews)');
+      }
+      if (!hasInvoice(o) && out.length < 4) out.push('offer without invoice payment');
+    });
+    return out.slice(0, 4);
+  }
+  function streamResponse(rec, block, done) {
+    var pretty;
+    try { pretty = JSON.stringify(rec.response === undefined ? null : rec.response, null, 2); }
+    catch (e) { pretty = String(rec.response); }
+    if (typeof pretty !== 'string') pretty = String(pretty);
+    var preview = pretty.slice(0, 1500);
+    var more = utf8Len(pretty) - utf8Len(preview);
+    var segs = tokenize(preview);
+    var pre = h('pre', { cls: 'lf-code' });
+    block.appendChild(h('div', { cls: 't-meta', text: 'idealo MCP → agent · ' + hms(Date.parse(rec.t)) + ' UTC · ' + kb(utf8Len(pretty)) }));
+    block.appendChild(pre);
+    var si = 0, ci = 0, cur = null;
+    function finish() {
+      if (more > 0) pre.appendChild(h('span', { cls: 'lf-more', text: ' (+' + more + ' more bytes)' }));
+      warningsFor(rec).forEach(function (w) { block.appendChild(h('div', { cls: 'warn-line', text: '⚠ ' + w })); });
+      scrollChat();
+      done();
+    }
+    function tick() {
+      var budget = REDUCED ? 1e9 : Math.min(60, 6 + feed.queue.length * 6);
+      while (budget > 0 && si < segs.length) {
+        var seg = segs[si];
+        if (ci === 0) {
+          cur = seg.c ? h('span', { cls: 'lf-' + seg.c }) : document.createTextNode('');
+          pre.appendChild(cur);
+        }
+        var take = Math.min(budget, seg.t.length - ci);
+        cur.textContent += seg.t.substr(ci, take);
+        ci += take;
+        budget -= take;
+        if (ci >= seg.t.length) { si++; ci = 0; }
+      }
+      scrollChat();
+      if (si < segs.length) { setTimeout(tick, REDUCED ? 0 : 14); return; }
+      finish();
+    }
+    tick();
+  }
+  function enqueue(rec, bytes) {
+    feed.queue.push({ rec: rec, bytes: bytes });
+    markStarted();
+    pumpFeed();
+  }
+  function pumpFeed() {
+    if (feed.busy || !feed.queue.length) return;
+    feed.busy = true;
+    var item = feed.queue.shift();
+    var block = addRequest(item.rec);
+    setTimeout(function () {
+      applyRecord(item.rec, item.bytes);
+      streamResponse(item.rec, block, function () {
+        feed.busy = false;
+        feed.done++;
+        $('feedCount').textContent = feed.done + ' shown';
+        setTimeout(pumpFeed, REDUCED ? 0 : 220);
+      });
+    }, REDUCED ? 0 : 350);
+  }
+
+  /* ---------- target cards ---------- */
+  function factRow(k, v) {
+    return h('div', { cls: 'fact' }, [h('span', { cls: 'fact-k', text: k }), h('span', { cls: 'fact-v', text: v })]);
+  }
+  /* structured rows from a parsed profile: wish, search term, budget share, price range, gut choice, assumptions */
+  function profileFacts(p) {
+    var box = h('div', { cls: 'facts' }, [factRow('Wish', p.wish.slice(0, 160))]);
+    if (p.search) box.appendChild(factRow('Search', p.search.slice(0, 160)));
+    if (p.budgetText) box.appendChild(factRow('Budget share', p.budgetText.slice(0, 120) + (p.budgetShared ? ' · shared by both wishes' : '')));
+    if (p.priceRange) box.appendChild(factRow('Price range', p.priceRange.slice(0, 120)));
+    if (p.gut) box.appendChild(factRow('Gut choice', p.gut.slice(0, 200)));
+    if (p.assumptions.length) {
+      box.appendChild(h('div', { cls: 'fact' }, [
+        h('span', { cls: 'fact-k', text: 'Assumptions' }),
+        h('ul', { cls: 'assume' }, p.assumptions.slice(0, 4).map(function (a) { return h('li', { text: a.slice(0, 140) }); }))
+      ]));
+    }
+    return box;
+  }
+  function buildCard(side) {
+    var p = state.profiles[side], w = state.wishes[side];
+    var card = h('article', { cls: 'glass target', 'aria-label': 'Target ' + nameOf(side) });
+    card.appendChild(h('span', { cls: 'tag', text: 'Target ' + nameOf(side) }));
+    if (p && p.ok) {
+      card.appendChild(h('div', { cls: 'person', text: p.name }));
+      card.appendChild(profileFacts(p));
+      var raw = h('pre', { cls: 'raw', text: p.raw.slice(0, 1200) });
+      raw.hidden = true;
+      var rawBtn = h('button', { cls: 'more', type: 'button', text: 'Show raw' });
+      rawBtn.addEventListener('click', function () {
+        raw.hidden = !raw.hidden;
+        rawBtn.textContent = raw.hidden ? 'Show raw' : 'Hide raw';
+      });
+      card.appendChild(rawBtn);
+      card.appendChild(raw);
+    } else if (p) {
+      card.appendChild(h('pre', { cls: 'raw', text: p.raw.slice(0, 600) }));
+    } else {
+      card.appendChild(h('div', { cls: 'person muted', text: 'Briefing pending' }));
+    }
+    if (!w) {
+      card.appendChild(h('p', { cls: 'muted', text: 'Waiting for product data ...' }));
+      return card;
+    }
+    if (w.image && /^https:\/\//.test(w.image)) {
+      var img = h('img', { cls: 'thumb', alt: 'Product image', referrerpolicy: 'no-referrer', src: w.image });
+      img.addEventListener('error', function () { img.remove(); });
+      card.appendChild(img);
+    }
+    var prod = h('div', { cls: 'product' }, [h('div', { cls: 'target-name', text: w.name || 'Product for ' + nameOf(side) })]);
+    if (isNum(w.discount)) prod.appendChild(h('span', { cls: 'badge', text: '-' + w.discount + ' %' }));
+    card.appendChild(prod);
+
+    var offers = Object.keys(w.offers).map(function (k) { return w.offers[k]; });
+    card.appendChild(h('div', { cls: 'counters-line', text: offers.length + ' offers analysed · ' + w.calls + ' calls · ' + kb(w.bytes) + ' raw' }));
+    if (offers.length) {
+      var low = offers.reduce(function (a, o) { return o.total < a.total ? o : a; }, offers[0]);
+      card.appendChild(h('div', { cls: 'stat', text: 'Lowest total: ' + moneyExact(low.total) + ' at ' + low.label }));
+      var inv = offers.filter(function (o) { return o.invoice; }).length;
+      var warn = offers.filter(function (o) { return o.flag === 'warning'; }).length;
+      card.appendChild(h('div', { cls: 'stat' }, [
+        'Invoice offers: ', h('b', { text: String(inv) }), ' · ', h('span', { cls: warn ? 'warn' : '', text: warn + ' warning' })
+      ]));
+    }
+    if (w.history.length) {
+      var ps = w.history.map(function (q) { return q.p; });
+      card.appendChild(h('div', { cls: 'stat', text: '30-day low: ' + moneyExact(Math.min.apply(null, ps)) + ' · latest: ' + moneyExact(ps[ps.length - 1]) }));
+    }
+    if (w.reviews && isNum(w.reviews.avg)) {
+      card.appendChild(h('div', { cls: 'rating', text: '★ ' + w.reviews.avg.toFixed(2) + ' from ' + w.reviews.count + ' user reviews' }));
+      var rows = w.reviews.dist.slice().sort(function (a, b) { return b.rating - a.rating; }).map(function (r) {
+        var fill = h('span', { cls: 'bar-fill' });
+        fill.style.width = clamp(Number(r.roundedPercentage) || 0, 0, 100) + '%';
+        return h('div', { cls: 'bar-row' }, [
+          h('span', { text: r.rating + ' ★' }),
+          h('span', { cls: 'bar-track' }, [fill]),
+          h('span', { cls: 'bar-count', text: String(r.count) })
+        ]);
+      });
+      card.appendChild(h('div', { cls: 'bars' }, rows));
+    }
+    return card;
+  }
+  function renderTargets() {
+    SIDES.forEach(function (sd) {
+      var slot = $('slot' + sd);
+      clearNode(slot);
+      if (state.profiles[sd] || state.wishes[sd]) slot.appendChild(buildCard(sd));
+    });
+  }
+
+  /* ---------- evidence balance (live rule-based reading, then the arbiter's final weighing) ---------- */
+  /* gut choices: each profile's gut choice points to the wish it shares the most words with */
+  function gutSide() {
+    var sides = [];
+    SIDES.forEach(function (sd) {
+      var p = state.profiles[sd];
+      if (!p || !p.gut) return;
+      var a = state.profiles.A ? overlap(p.gut, state.profiles.A.wish) : 0;
+      var b = state.profiles.B ? overlap(p.gut, state.profiles.B.wish) : 0;
+      if (a > b) sides.push('A');
+      else if (b > a) sides.push('B');
+    });
+    if (!sides.length) return null;
+    return sides.every(function (x) { return x === sides[0]; }) ? sides[0] : 'split';
+  }
+  /* rule based: each signal adds points toward the side whose wish looks better */
+  function assess() {
+    var chips = [];
+    var g = gutSide();
+    var score = g === 'A' ? -2 : (g === 'B' ? 2 : 0);
+    function add(key, to, pts, text) {
+      score += to === 'B' ? pts : -pts;
+      chips.push({ key: key, to: to, pts: pts, text: text });
+    }
+    var info = {};
+    SIDES.forEach(function (sd) {
+      var w = state.wishes[sd];
+      var offers = w ? Object.keys(w.offers).map(function (k) { return w.offers[k]; })
+        .sort(function (x, y) { return x.total - y.total; }) : [];
+      var low = w && w.history.length ? Math.min.apply(null, w.history.map(function (q) { return q.p; })) : NaN;
+      info[sd] = { w: w, offers: offers, cheap: offers[0] || null, next: offers[1] || null, low: low };
+    });
+
+    /* (1) within budget: cheapest total at or below the budget, +1 toward that wish */
+    /* (5) over budget: cheapest total above the budget, 2 points toward the other wish */
+    SIDES.forEach(function (sd) {
+      var c = info[sd].cheap;
+      if (!c || !isNum(state.budget)) return;
+      if (c.total <= state.budget) add('within-' + sd, sd, 1,
+        nameOf(sd) + "'s cheapest total " + money(c.total) + ' is within the ' + money(state.budget) + ' budget');
+      else add('over-' + sd, OTHER[sd], 2,
+        nameOf(sd) + "'s cheapest total " + money(c.total) + ' is above the ' + money(state.budget) + ' budget');
+    });
+    /* (2) clean cheapest offer: rating >= 4.0 from >= 50 ratings, invoice, stated return period */
+    SIDES.forEach(function (sd) {
+      var c = info[sd].cheap;
+      if (!c || !(c.cnt >= 50) || !isNum(c.avg) || c.avg < 4.0 || !c.invoice || !(c.ret > 0)) return;
+      add('clean-' + sd, sd, 1, nameOf(sd) + "'s cheapest offer is rated " + c.avg.toFixed(2) + ' from ' + c.cnt +
+        ' ratings, with invoice payment and ' + c.ret + ' days free return');
+    });
+    /* (3) 30-day low: cheapest total at or within 3 % of its lowest price in the history, +1 toward that wish */
+    SIDES.forEach(function (sd) {
+      var i = info[sd];
+      if (!i.cheap || !isNum(i.low) || i.cheap.total > i.low * 1.03) return;
+      add('low-' + sd, sd, 1, nameOf(sd) + "'s cheapest total " + money(i.cheap.total) + ' is at its 30-day low');
+    });
+    /* (4) user reviews: average at least 4.5 with at least 20 reviews, +1 toward that wish */
+    SIDES.forEach(function (sd) {
+      var r = info[sd].w && info[sd].w.reviews;
+      if (r && isNum(r.avg) && r.avg >= 4.5 && isNum(r.count) && r.count >= 20) add('rev-' + sd, sd, 1,
+        'user reviews average ' + r.avg.toFixed(2) + ' from ' + r.count + ' reviews');
+    });
+    /* (6) risk of the cheapest offer, each 1 point toward the other wish, at most 3 per wish */
+    SIDES.forEach(function (sd) {
+      var c = info[sd].cheap, nx = info[sd].next;
+      if (!c) return;
+      var n = 0;
+      if (c.cnt > 0 && isNum(c.avg) && c.avg < 3.5 && n < 3) { n++; add('rate-' + sd, OTHER[sd], 1,
+        nameOf(sd) + "'s cheapest offer rated " + c.avg.toFixed(2) + ' (' + c.cnt + ' reviews)'); }
+      if (!c.invoice && n < 3) { n++; add('inv-' + sd, OTHER[sd], 1, nameOf(sd) + "'s cheapest offer has no invoice payment"); }
+      if (nx && c.total < nx.total * 0.75 && n < 3) { n++; add('gap-' + sd, OTHER[sd], 1,
+        nameOf(sd) + "'s cheapest offer is " + Math.round((1 - c.total / nx.total) * 100) + ' % below the next offer'); }
+    });
+    /* (7) market depth: needs both wishes; one wish has at least twice as many offers, +1 toward the deeper one */
+    var na = info.A.offers.length, nb = info.B.offers.length;
+    if (na > 0 && nb > 0) {
+      if (na >= 2 * nb) add('depth-A', 'A', 1, nameOf('A') + ' has ' + na + ' offers vs ' + nb + ' for ' + nameOf('B'));
+      else if (nb >= 2 * na) add('depth-B', 'B', 1, nameOf('B') + ' has ' + nb + ' offers vs ' + na + ' for ' + nameOf('A'));
+    }
+    return { score: clamp(score, -8, 8), chips: chips, gut: g };
+  }
+  /* final weighing from verdict.json: start lean, then each decision step */
+  function finalWeighing(d) {
+    var lean = d.start_lean || {};
+    var start = lean.toward === 'A' ? -2 : (lean.toward === 'B' ? 2 : 0);
+    var score = start;
+    var chips = [];
+    if (start) chips.push({ key: 'final-start', to: start > 0 ? 'B' : 'A', pts: 2,
+      text: 'start lean: ' + String(lean.label || 'inferred') });
+    asArr(d.decision_steps).forEach(function (st, i) {
+      if (!st || typeof st !== 'object') return;
+      var str = Math.abs(Number(st.strength));
+      if (!isNum(str) || (st.toward !== 'A' && st.toward !== 'B')) return;
+      score += st.toward === 'B' ? str : -str;
+      var text = String(st.title || 'Step');
+      if (typeof st.text === 'string') text += ': ' + st.text.slice(0, 110);
+      chips.push({ key: 'final-' + i, to: st.toward, pts: str, text: text });
+    });
+    return { score: clamp(score, -6, 6), chips: chips };
+  }
+  function setKnob(score) {
+    /* track runs from -8 (A) to +8 (B); the final weighing (-6..6) lands on the same track */
+    $('knob').style.left = ((clamp(score, -8, 8) + 8) / 16 * 100).toFixed(2) + '%';
+  }
+  function renderBalance() {
+    var box = $('balance');
+    box.hidden = !state.started;
+    if (!state.started) return;
+    var wish = function (sd) { var p = state.profiles[sd]; return p && p.wish ? p.wish : 'Wish ' + sd; };
+    var la = clearNode($('labA')), lb = clearNode($('labB'));
+    la.appendChild(h('strong', { text: 'Wish ' + nameOf('A') })); la.appendChild(document.createTextNode(wish('A')));
+    lb.appendChild(h('strong', { text: 'Wish ' + nameOf('B') })); lb.appendChild(document.createTextNode(wish('B')));
+
+    var score, chips, caption;
+    if (finalMode) {
+      score = finalScore; chips = finalChips;
+      caption = 'Final weighing: ' + nameOf('A') + ' vs ' + nameOf('B') + ', by the arbiter.';
+    } else {
+      var a = assess();
+      score = a.score; chips = a.chips;
+      caption = 'Live reading from the data so far (rule based).';
+      renderGut(a.gut);
+    }
+    if (finalMode) renderGut(gutSide());
+    $('caption').textContent = caption;
+    setKnob(score);
+    var lean = $('lean');
+    lean.textContent = score === 0 ? 'Even' : 'Leans ' + (score > 0 ? nameOf('B') : nameOf('A')) + ' · ' + (score > 0 ? '+' : '') + score;
+    renderChips(chips);
+  }
+  function renderGut() {
+    var box = clearNode($('gut'));
+    var pa = state.profiles.A, pb = state.profiles.B;
+    var ga = pa && pa.gut, gb = pb && pb.gut;
+    if (!ga && !gb) { box.appendChild(h('p', { cls: 'gut-none', text: 'No gut feeling recorded' })); return; }
+    var row = h('div', { cls: 'gut-row' }, [
+      h('div', { cls: 'gut-slot gut-slot-a' }, [ga ? h('div', { cls: 'bub', text: nameOf('A') + ': ' + ga }) : h('span', { cls: 'gut-note', text: 'No gut feeling recorded' })]),
+      h('div', { cls: 'gut-slot gut-slot-b' }, [gb ? h('div', { cls: 'bub b', text: nameOf('B') + ': ' + gb }) : h('span', { cls: 'gut-note', text: 'No gut feeling recorded' })])
+    ]);
+    box.appendChild(row);
+  }
+  function renderChips(chips) {
+    chips.forEach(function (c) { if (chipOrder.indexOf(c.key) < 0) chipOrder.push(c.key); });
+    var list = chips.slice().sort(function (x, y) { return chipOrder.indexOf(y.key) - chipOrder.indexOf(x.key); });
+    var ul = clearNode($('chips'));
+    if (!list.length) { ul.appendChild(h('li', { cls: 'chip-empty', text: 'No signal yet.' })); return; }
+    list.forEach(function (c) {
+      ul.appendChild(h('li', { cls: 'chip side-' + c.to.toLowerCase() }, [
+        h('b', { text: '+' + c.pts + ' → ' + nameOf(c.to) }),
+        ': ' + c.text
+      ]));
+    });
+  }
+
+  /* ---------- price ladder (one persistent SVG, dots glide on rescale) ---------- */
+  var LAD = null;
+  function ensureLadder() {
+    if (LAD) return LAD;
+    var W = 480, ROW = 96, TOP = 10, AXIS = 44, LEFT = 92, RIGHT = 18;
+    var H = TOP + ROW * 2 + AXIS;
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'ladder', role: 'img',
+      'aria-label': 'Price ladder: offers per wish on one shared price axis' });
+    var axis = s('g'), rows = s('g'), dots = s('g');
+    svg.appendChild(axis); svg.appendChild(rows); svg.appendChild(dots);
+    var labels = {};
+    SIDES.forEach(function (sd, i) {
+      var mid = TOP + ROW * i + ROW / 2;
+      rows.appendChild(s('line', { x1: LEFT, x2: W - RIGHT, y1: mid, y2: mid, stroke: 'rgba(255,255,255,0.3)', 'stroke-dasharray': '4 6' }));
+      var t = s('text', { x: 6, y: mid + 5, fill: SIDE_COLOR[sd], 'font-size': 15, 'font-weight': 700 });
+      rows.appendChild(t);
+      labels[sd] = t;
+    });
+    LAD = { svg: svg, axis: axis, dots: dots, labels: labels, dotMap: {}, W: W, H: H, ROW: ROW, TOP: TOP, AXIS: AXIS, LEFT: LEFT, RIGHT: RIGHT };
+    $('ladderBox').appendChild(svg);
+    return LAD;
+  }
+  function dotRadius(o) {
+    if (o.flag === 'unrated' || !isNum(o.cnt)) return 5;
+    return clamp(4 + Math.log10(o.cnt + 1) * 2.2, 5, 16);
+  }
+  function dotTooltip(o) {
+    var rating = isNum(o.avg) && o.cnt > 0 ? 'rating ' + o.avg.toFixed(2) + ' (' + o.cnt + ')' : 'not rated';
+    return o.label + ' · ' + moneyExact(o.total) + ' · ' + rating + ' · ' + (o.invoice ? 'invoice' : 'no invoice');
+  }
+  function renderLadder() {
+    var all = [];
+    SIDES.forEach(function (sd) {
+      var w = state.wishes[sd];
+      if (w) Object.keys(w.offers).forEach(function (k) { all.push({ side: sd, o: w.offers[k], idx: SIDES.indexOf(sd) }); });
+    });
+    var panel = $('ladderPanel');
+    if (!all.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var L = ensureLadder();
+    var totals = all.map(function (x) { return x.o.total; });
+    var lo = Math.floor((Math.min.apply(null, totals) - 20) / 50) * 50;
+    var hi = Math.ceil((Math.max.apply(null, totals) + 20) / 50) * 50;
+    if (hi <= lo) hi = lo + 50;
+    var step = (hi - lo) / 50 > 8 ? 100 : 50;
+    function X(v) { return L.LEFT + (v - lo) / (hi - lo) * (L.W - L.LEFT - L.RIGHT); }
+    var axisY = L.TOP + L.ROW * SIDES.length;
+
+    clearNode(L.axis);
+    for (var t = Math.ceil(lo / step) * step; t <= hi; t += step) {
+      L.axis.appendChild(s('line', { x1: X(t), x2: X(t), y1: L.TOP, y2: axisY, stroke: 'rgba(255,255,255,0.2)', 'stroke-width': 1 }));
+      var lab = s('text', { x: X(t), y: axisY + 26, 'text-anchor': 'middle', fill: '#dcd6ee', 'font-size': 14 });
+      lab.textContent = '€' + t;
+      L.axis.appendChild(lab);
+    }
+    L.axis.appendChild(s('line', { x1: L.LEFT, x2: L.W - L.RIGHT, y1: axisY, y2: axisY, stroke: '#dcd6ee', 'stroke-width': 1.5 }));
+
+    SIDES.forEach(function (sd, i) {
+      var w = state.wishes[sd];
+      var name = nameOf(sd);
+      L.labels[sd].textContent = name.length > 11 ? name.slice(0, 10) + '…' : name;
+      var mid = L.TOP + L.ROW * i + L.ROW / 2;
+      if (!w) return;
+      var bins = {};
+      Object.keys(w.offers).map(function (k) { return w.offers[k]; })
+        .sort(function (a, b) { return a.total - b.total; })
+        .forEach(function (o) {
+          var bin = Math.round(o.total / 10);
+          var slot = bins[bin] || 0;
+          bins[bin] = slot + 1;
+          var off = slot === 0 ? 0 : (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 18;
+          var r = dotRadius(o);
+          var y = clamp(mid + off, L.TOP + L.ROW * i + r + 2, L.TOP + L.ROW * i + L.ROW - r - 2);
+          var key = sd + '|' + o.key;
+          var g = L.dotMap[key];
+          if (!g) {
+            g = s('g', { cls: 'dot' });
+            g.setAttribute('class', 'dot is-new');
+            g.appendChild(s('circle', { r: r, stroke: '#000', 'stroke-width': 2 }));
+            g.appendChild(s('title', {}));
+            L.dots.appendChild(g);
+            L.dotMap[key] = g;
+          }
+          var c = g.firstChild;
+          c.setAttribute('r', r);
+          c.setAttribute('fill', COLOR[o.flag] || COLOR.unrated);
+          g.lastChild.textContent = dotTooltip(o);
+          g.style.transform = 'translate(' + X(o.total).toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+        });
+    });
+    /* allow the pop-in once, then keep the dot still */
+    setTimeout(function () {
+      Object.keys(L.dotMap).forEach(function (k) { L.dotMap[k].setAttribute('class', 'dot'); });
+    }, 700);
+  }
+
+  /* ---------- price history chart ---------- */
+  function renderHistory() {
+    var series = SIDES.map(function (sd) {
+      var w = state.wishes[sd];
+      return w && w.history.length ? { side: sd, pts: w.history } : null;
+    }).filter(Boolean);
+    var panel = $('historyPanel');
+    if (!series.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+
+    var all = [];
+    series.forEach(function (sr) { all = all.concat(sr.pts); });
+    var tMin = Math.min.apply(null, all.map(function (q) { return q.t; }));
+    var tMax = Math.max.apply(null, all.map(function (q) { return q.t; }));
+    var pMin = Math.min.apply(null, all.map(function (q) { return q.p; }));
+    var pMax = Math.max.apply(null, all.map(function (q) { return q.p; }));
+    var lo = Math.floor((pMin - 10) / 10) * 10;
+    var hi = Math.ceil((pMax + 10) / 10) * 10;
+    if (hi <= lo) hi = lo + 10;
+    var W = 480, H = 240, L = 58, R = 70, T = 16, BOT = 30;
+    function X(t) { return L + (tMax > tMin ? (t - tMin) / (tMax - tMin) : 0.5) * (W - L - R); }
+    function Y(p) { return T + (1 - (p - lo) / (hi - lo)) * (H - T - BOT); }
+    function fmtDay(t) { return new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }); }
+
+    var root = s('svg', { class: 'rp-chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Price history of both wishes' });
+    for (var i = 0; i <= 4; i++) {
+      var v = lo + (hi - lo) / 4 * i;
+      var gy = Y(v);
+      root.appendChild(s('line', { x1: L, x2: W - R, y1: gy, y2: gy, stroke: 'rgba(220,214,238,0.15)', 'stroke-width': 1 }));
+      var yl = s('text', { x: L - 6, y: gy + 5, 'text-anchor': 'end', fill: '#dcd6ee', 'font-size': 14 });
+      yl.textContent = '€' + Math.round(v);
+      root.appendChild(yl);
+    }
+    var xa = s('text', { x: L, y: H - 6, fill: '#dcd6ee', 'font-size': 14 }); xa.textContent = fmtDay(tMin); root.appendChild(xa);
+    var xb = s('text', { x: W - R, y: H - 6, 'text-anchor': 'end', fill: '#dcd6ee', 'font-size': 14 }); xb.textContent = fmtDay(tMax); root.appendChild(xb);
+
+    var ends = [], toAnimate = [];
+    series.forEach(function (sr) {
+      var color = SIDE_COLOR[sr.side];
+      var d = sr.pts.map(function (q, j) { return (j ? 'L' : 'M') + X(q.t).toFixed(1) + ' ' + Y(q.p).toFixed(1); }).join(' ');
+      var path = s('path', { cls: 'line', d: d, fill: 'none', stroke: color, 'stroke-width': 3 });
+      root.appendChild(path);
+      if (!state.drawn[sr.side]) { state.drawn[sr.side] = true; toAnimate.push(path); }
+      var minQ = sr.pts.reduce(function (a, q) { return q.p < a.p ? q : a; }, sr.pts[0]);
+      var mk = s('circle', { cx: X(minQ.t), cy: Y(minQ.p), r: 5, fill: '#120a2a', stroke: color, 'stroke-width': 2 });
+      mk.appendChild(s('title', {})); mk.lastChild.textContent = 'Lowest (' + nameOf(sr.side) + '): ' + moneyExact(minQ.p);
+      root.appendChild(mk);
+      var last = sr.pts[sr.pts.length - 1];
+      ends.push({ color: color, x: X(last.t), y: Y(last.p), p: last.p, ly: Y(last.p) + 4 });
+    });
+    if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 16) {
+      var up = ends[0].y <= ends[1].y ? ends[0] : ends[1];
+      var down = up === ends[0] ? ends[1] : ends[0];
+      up.ly = up.y - 6;
+      down.ly = down.y + 14;
+    }
+    ends.forEach(function (e) {
+      root.appendChild(s('circle', { cx: e.x, cy: e.y, r: 4, fill: e.color }));
+      var tx = s('text', { x: e.x + 8, y: e.ly, fill: e.color, 'font-size': 15, 'font-weight': 700 });
+      tx.textContent = moneyExact(e.p);
+      root.appendChild(tx);
+    });
+
+    var legend = h('ul', { cls: 'legend' }, series.map(function (sr) {
+      var sw = h('span', { cls: 'swatch' });
+      sw.style.background = SIDE_COLOR[sr.side];
+      var vals = sr.pts.map(function (q) { return q.p; });
+      return h('li', {}, [sw, nameOf(sr.side) + ': lowest ' + moneyExact(Math.min.apply(null, vals)) + ', latest ' + moneyExact(vals[vals.length - 1])]);
+    }));
+    var box = clearNode($('historyBox'));
+    box.appendChild(root);
+    box.appendChild(legend);
+    /* stroke animation for lines that are drawn for the first time */
+    toAnimate.forEach(function (p) {
+      if (REDUCED || !p.getTotalLength) return;
+      var len = p.getTotalLength();
+      p.style.strokeDasharray = String(len);
+      p.style.strokeDashoffset = String(len);
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          p.classList.add('draw');
+          p.style.strokeDashoffset = '0';
+        });
+      });
+    });
+  }
+
+  function renderAll() {
+    renderMission();
+    renderBalance();
+    renderTargets();
+    renderLadder();
+    renderHistory();
+    renderCounters();
+  }
+
+  /* ---------- crew ---------- */
+  function onArgument(side, f) {
+    if (!f || f.text === sig.args[side]) return;
+    sig.args[side] = f.text;
+    state.args[side] = f.text;
+    markStarted();
+    renderCrew();
+  }
+  function renderCrew() {
+    var list = SIDES.filter(function (sd) { return state.args[sd]; });
+    $('crewPanel').hidden = !list.length;
+    var box = clearNode($('crew'));
+    list.forEach(function (sd) {
+      var full = state.args[sd].trim();
+      var long = full.length > 600;
+      var body = h('div', { cls: 'crew-txt', text: long ? full.slice(0, 600) + ' …' : full });
+      var bub = h('div', { cls: 'bub' + (sd === 'B' ? ' b' : '') }, [
+        h('span', { cls: 'tag crew-k', text: 'Advocate ' + nameOf(sd) }),
+        body
+      ]);
+      if (long) {
+        var btn = h('button', { cls: 'more', type: 'button', text: 'Show more' });
+        var open = false;
+        btn.addEventListener('click', function () {
+          open = !open;
+          body.textContent = open ? full : full.slice(0, 600) + ' …';
+          btn.textContent = open ? 'Show less' : 'Show more';
+        });
+        bub.appendChild(btn);
+      }
+      box.appendChild(h('div', { cls: 'crew-row crew-row-' + sd.toLowerCase() }, [bub]));
+    });
+  }
+
+  /* ---------- verdict (mission passed) ---------- */
+  function onVerdict(f) {
+    if (!f || f.text === sig.verdict) return;
+    var d;
+    try { d = JSON.parse(f.text); } catch (e) { return; }
+    if (!d || typeof d !== 'object') return;
+    sig.verdict = f.text;
+    state.verdict = d;
+    markStarted();
+    if (isNum(d.budget_eur)) { state.budget = d.budget_eur; state.budgetFromVerdict = true; }
+    renderMission();
+    var fw = finalWeighing(d);
+    finalMode = true;
+    finalScore = fw.score;
+    finalChips = fw.chips;
+    chipOrder = [];
+    renderBalance();
+    renderHero(d);
+  }
+  /* ---------- run progress: the page cannot know the end, so it shows the step, the time and an estimate ---------- */
+  var STEPS = [ /* label, bar start %, bar end %, typical seconds */
+    ['Step 1/4 · Briefing the crew', 0, 8, 20],
+    ['Step 2/4 · Pulling idealo data', 8, 40, 60],
+    ['Step 3/4 · Advocates are arguing', 40, 55, 30],
+    ['Step 4/4 · The arbiter is deciding (longest step, 1–2 min)', 55, 97, 100]
+  ];
+  var run = { start: 0, step: -1, stepStart: 0, timer: null, done: false };
+  function currentStep() {
+    if (state.args.A && state.args.B) return 3;
+    var w = state.wishes;
+    if (state.args.A || state.args.B || (w.A && w.B && w.A.history.length && w.B.history.length && w.A.calls >= 4 && w.B.calls >= 4)) return 2;
+    return state.calls ? 1 : 0;
+  }
+  function mmss(ms) { var t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+  function tickProgress() {
+    if (run.done || !state.started) return;
+    var now = Date.now(), step = currentStep();
+    if (!run.start) run.start = now;
+    if (step > run.step) { run.step = step; run.stepStart = now; }
+    var st = STEPS[run.step];
+    /* approaches the end of the step but never reaches it */
+    var part = 1 - Math.exp(-(now - run.stepStart) / 1000 / (st[3] / 2));
+    document.body.classList.add('running');
+    $('progress').hidden = false;
+    $('progressText').textContent = st[0];
+    $('progressTime').textContent = mmss(now - run.start);
+    $('progressFill').style.width = (st[1] + (st[2] - st[1]) * part) + '%';
+  }
+  function finishRun() {
+    run.done = true;
+    var tag = document.querySelector('.live-tag');
+    tag.classList.add('is-done');
+    tag.lastChild.textContent = 'DONE';
+    $('progressText').textContent = 'Mission complete';
+    $('progressFill').style.width = '100%';
+    setTimeout(function () { $('progress').hidden = true; document.body.classList.remove('running'); }, 2500);
+  }
+
+  /* slow tour from the top down to MISSION PASSED; any user input stops it */
+  function tourToVerdict() {
+    if (state.heroScrolled) return;
+    state.heroScrolled = true;
+    var root = document.documentElement, stopped = false, last = 0, y = 0;
+    root.style.scrollBehavior = 'auto';
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+      window.addEventListener(ev, function () { stopped = true; }, { once: true, passive: true });
+    });
+    window.scrollTo(0, 0);
+    function frame(t) {
+      if (stopped) return;
+      if (last) y += Math.min(t - last, 50) * 0.18; /* 180 px per second */
+      last = t;
+      var end = Math.min($('hero').getBoundingClientRect().top + window.pageYOffset, root.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.min(y, end));
+      if (y < end) requestAnimationFrame(frame);
+    }
+    setTimeout(function () { requestAnimationFrame(frame); }, 1500);
+  }
+
+  function renderHero(d) {
+    var hero = $('hero');
+    hero.hidden = false;
+    var v = typeof d.verdict === 'string' ? d.verdict.trim() : '';
+    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(v);
+    $('verdictLead').textContent = m ? m[0] : (v || 'Verdict ready.');
+    $('flipTag').hidden = d.data_flip !== true;
+    $('woText').textContent = typeof d.without_data === 'string' ? d.without_data : '';
+    $('wdText').textContent = typeof d.with_data === 'string' ? d.with_data : '';
+
+    var row = clearNode($('buyRow'));
+    asArr(d.merchants).forEach(function (mc) {
+      if (!mc || typeof mc.buy_url !== 'string' || !/^https:\/\//.test(mc.buy_url)) return;
+      var who = SIDES.indexOf(mc.wish) >= 0 ? nameOf(mc.wish) : 'this wish';
+      var sub = [];
+      if (typeof mc.price_as_of === 'string' && hm(mc.price_as_of)) sub.push('Price as of ' + hm(mc.price_as_of));
+      if (typeof mc.label === 'string') sub.push(mc.label);
+      row.appendChild(h('div', { cls: 'buy' }, [
+        h('a', { cls: 'tag green buy-btn', href: mc.buy_url, target: '_blank', rel: 'noopener noreferrer', text: 'Buy for ' + who }),
+        h('small', { text: sub.join(' · ') }),
+        typeof mc.recommendation === 'string' ? h('p', { text: mc.recommendation.slice(0, 220) }) : null
+      ]));
+    });
+
+    if (!state.heroShown) {
+      state.heroShown = true;
+      finishRun();
+      setTimeout(tourToVerdict, 1500);
+    }
+    checkVerdictPage();
+  }
+  /* the full verdict page is linked only when it exists */
+  function checkVerdictPage() {
+    if (state.pageReady || !readFile('verdict.html')) return;
+    state.pageReady = true;
+    $('openVerdict').hidden = false;
+  }
+
+  /* ---------- polling loop ---------- */
+  function pollOnce() {
+    return loadData().then(function () {
+      onProfile('A', readFile('profile-a.md'));
+      onProfile('B', readFile('profile-b.md'));
+      pollLog();
+      onArgument('A', readFile('argument-a.md'));
+      onArgument('B', readFile('argument-b.md'));
+      onVerdict(readFile('verdict.json'));
+      if (state.verdict) checkVerdictPage();
+    }).catch(function () { /* keep polling */ });
+  }
+  function loop() {
+    pollOnce().then(function () { setTimeout(loop, POLL_MS); });
+  }
+
+  function init() {
+    renderMission();
+    renderCounters();
+    renderGut();
+    run.timer = setInterval(tickProgress, 1000);
+    loop();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

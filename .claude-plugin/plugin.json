@@ -1,0 +1,7 @@
+{
+  "name": "couple-arbiter",
+  "version": "0.1.0",
+  "description": "The Couple Arbiter: two wishes, one budget. Advocate agents argue with idealo data, an arbiter decides and delivers a verdict with a data trail.",
+  "author": { "name": "intoCommerce Hackathon Team" },
+  "keywords": ["idealo", "mcp", "commerce", "agents", "hackathon"]
+}
