@@ -70,7 +70,7 @@ Quick start with arguments:
 /couple-arbiter:arbiter 55 inch OLED TV vs washing machine budget 900
 ```
 
-Without arguments an assistant asks three short questions, one at a time: both first names, what each of you wants to buy, and the total budget. The only default is a labelled assumption of 100 EUR/month savings, used to time the later purchase. It writes the briefing as you go and starts the mission right after the third answer. Answers already given in the call are not asked again.
+Without arguments an assistant asks three short questions, one at a time: both first names, what each of you wants to buy, and the total budget. An optional fourth asks how much you can save per month for the second wish; 100 EUR is suggested and used if you skip it. It stays labelled as an assumption. The mission starts right after the last answer. Answers already given in the call are not asked again.
 
 ## What you see
 

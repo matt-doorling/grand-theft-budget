@@ -1,7 +1,7 @@
 ---
 name: arbiter
 argument-hint: "<wish A> vs <wish B> budget <EUR>"
-description: Settles a couple's purchase dispute (two wishes, one budget) with idealo data. Asks a couple three short questions (names, wishes, budget), pulls evidence via the idealo MCP, lets two advocates argue and an arbiter decide. Result is a verdict as HTML with a data trail. Use for "we are arguing whether to buy X or Y", "arbiter", "couple dispute".
+description: Settles a couple's purchase dispute (two wishes, one budget) with idealo data. Asks a couple three short questions (names, wishes, budget) and an optional fourth (monthly savings), pulls evidence via the idealo MCP, lets two advocates argue and an arbiter decide. Result is a verdict as HTML with a data trail. Use for "we are arguing whether to buy X or Y", "arbiter", "couple dispute".
 ---
 
 # Couple Arbiter (orchestration)
@@ -27,14 +27,15 @@ No argument without idealo evidence. Every number in the verdict has a fact ID (
 - If `out/` contains files from an earlier run, MOVE them (never delete) to `out/archive-<HHMMSS>/` before you ask anything. Never `cd` into `out/`; use paths relative to the project folder.
 - Say hello in one or two friendly sentences: what happens next (a short interview, then the crew checks idealo, then the verdict) and that the live page opens in the browser as soon as the mission starts, about 2 to 3 minutes until the verdict.
 
-### 1. Short interview (three questions)
-Act like a friendly assistant. Ask ONLY these three things, one short question per message, prefixed with progress `(1/3)`:
+### 1. Short interview (three questions, one optional)
+Act like a friendly assistant. Ask ONLY these things, one short question per message, prefixed with progress `(1/3)`; the fourth is optional and prefixed `(optional)`:
 1. (1/3) Names: "Who is deciding? Tell me both first names." (e.g. Alex and Sam). Person A = first name, person B = second.
 2. (2/3) Wishes: "What does each of you want to buy?" Accept product words in one answer (e.g. "Alex: e-bike, Sam: laptop"); they become the search terms.
 3. (3/3) Budget: "How much can you spend in total right now?" Use AskUserQuestion with options like 300, 600, 1000 EUR plus Other. Assume it is a one-time total for both wishes.
+4. (optional) Savings: "How much can you put aside per month for the second wish?" Use AskUserQuestion with the options "100 EUR (suggested)", "50 EUR", "200 EUR" plus Other. If they skip it, say they don't know or give no number, use 100 EUR/month.
 Rules:
-- If the call or the user's message already contains some of this (arguments such as `55 inch OLED TV vs washing machine budget 900`, names, a budget), take it as given and ask only what is missing. If all three are known, ask nothing. In a non-interactive run (AskUserQuestion unavailable) never ask.
-- Do NOT ask about gut feelings, reasons, waiting costs, savings or anything else. Only one default (always labelled "assumption" in the profiles and the verdict), written into each profile as "Savings for the second wish: 100 EUR/month (assumption)": it times the later purchase. Add no other defaults (no electricity price or similar) unless the user states them. If the user volunteers more (gut choice, reasons, monthly alternative cost), record it, but never ask for it. The arbiter infers the gut choice from badges and stated reasons and marks it as an inference.
+- If the call or the user's message already contains some of this (arguments such as `55 inch OLED TV vs washing machine budget 900`, names, a budget, a savings rate), take it as given and ask only what is missing. If the first three are already known from the call, ask nothing and use the suggested savings rate. In a non-interactive run (AskUserQuestion unavailable) never ask.
+- Do NOT ask about gut feelings, reasons, waiting costs, savings or anything else. Write the savings rate into each profile as "Savings for the second wish: <n> EUR/month (assumption)", with the couple's number or the default 100: it times the later purchase. It is the only default (always labelled "assumption" in the profiles and the verdict). Add no other defaults (no electricity price or similar) unless the user states them. If the user volunteers more (gut choice, reasons, monthly alternative cost), record it, but never ask for it. The arbiter infers the gut choice from badges and stated reasons and marks it as an inference.
 - Acknowledge each answer in a few words, then ask the next question.
 
 Write the profiles as soon as the information exists, so the live page can show them: `out/profile-a.md` and `out/profile-b.md` (name, wish, budget, defaults marked "(assumption)", and anything volunteered). Derive the price range per wish from the budget (up to the budget, lower bound about 20 % of it); search terms replace productRefs.
